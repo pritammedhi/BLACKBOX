@@ -1,14 +1,20 @@
+import io
 import json
 import os
 import platform
 import secrets
 import sqlite3
+import sys
+import threading
 import time
 import webbrowser
+from collections import deque
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import psutil as ps
+
+from sensors import anomalies, changes, crashes, inventory
 
 home = Path.home() / ".p14blackbox"
 home.mkdir(mode=0o700, exist_ok=True)
@@ -20,12 +26,6 @@ running = False
 net = None
 token = secrets.token_urlsafe(24)
 html = Path(__file__).with_name("index.html").read_bytes()
-
-import sys
-import threading
-from collections import deque
-
-from sensors import anomalies, changes, crashes, inventory
 
 lock = threading.RLock()
 wake = threading.Event()
@@ -195,8 +195,16 @@ def query(action, since):
             inventory=json.loads(inv[0]) if inv else {},
             health=health.copy(),
         )
-    state["rows"] = [dict(t=t, **json.loads(s)) for t, s in raw]
-    return json.dumps(state).encode()
+    # Stored samples are JSON objects. Avoid materialising 60k decoded app maps.
+    buf = io.BytesIO()
+    buf.write(json.dumps(state)[:-1].encode())
+    buf.write(b',"rows":[')
+    for index, (t, payload) in enumerate(raw):
+        if index:
+            buf.write(b",")
+        buf.write(('{"t":' + str(t) + "," + payload[1:]).encode())
+    buf.write(b"]}")
+    return buf.getvalue()
 
 
 class Handler(BaseHTTPRequestHandler):

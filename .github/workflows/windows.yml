@@ -12,8 +12,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r windows-requirements.txt playwright
-      - run: python -m playwright install chromium
-      - run: python -m unittest test_engine
+      - run: python -m playwright install --only-shell chromium
+      - run: python -m unittest test_engine test_history
       - run: python test_dashboard.py
       - run: python -m PyInstaller --clean --noconfirm --onedir --windowed --name BLACKBOX --add-data "index.html:." --hidden-import pystray._win32 native.py
       - uses: actions/upload-artifact@v4

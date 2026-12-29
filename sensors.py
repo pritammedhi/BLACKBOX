@@ -85,18 +85,28 @@ def crashes(since):
         / "System32/WindowsPowerShell/v1.0/powershell.exe"
     )
     script = """
-    $from=[DateTimeOffset]::FromUnixTimeSeconds(%d).LocalDateTime
     $ErrorActionPreference='Stop'
+    $from=[DateTimeOffset]::FromUnixTimeSeconds(%d).UtcDateTime.ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
+    $xpath="*[System[Provider[@Name='Application Error'] and EventID=1000 and TimeCreated[@SystemTime >= '$from']]]"
+    $query=[System.Diagnostics.Eventing.Reader.EventLogQuery]::new('Application',[System.Diagnostics.Eventing.Reader.PathType]::LogName,$xpath)
+    $query.ReverseDirection=$true
+    $reader=[System.Diagnostics.Eventing.Reader.EventLogReader]::new($query)
     try {
-      Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='Application Error';Id=1000;StartTime=$from} -MaxEvents 100 |
-      ForEach-Object { [string]([DateTimeOffset]$_.TimeCreated).ToUnixTimeSeconds() + ',' + $_.RecordId }
-    } catch { if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') { exit 1 } }
+        for($i=0; $i -lt 100; $i++) {
+            $entry=$reader.ReadEvent()
+            if($null -eq $entry){break}
+            $ts=([DateTimeOffset]$entry.TimeCreated).ToUnixTimeSeconds()
+            Write-Output "$ts,$($entry.RecordId)"
+            $entry.Dispose()
+        }
+    } finally { $reader.Dispose() }
+    exit 0
     """ % int(since)
     raw = subprocess.check_output(
         [str(exe), "-NoProfile", "-NonInteractive", "-Command", script],
         timeout=12,
         creationflags=subprocess.CREATE_NO_WINDOW,
-        stderr=subprocess.DEVNULL,
+        stderr=None if os.getenv("CI") else subprocess.DEVNULL,
     )
     return [
         tuple(map(int, line.split(",")))
