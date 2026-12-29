@@ -1,6 +1,21 @@
-# P14 BLACKBOX
+# What problem does BLACKBOX solve?
 
-Local PC flight recorder with a timeline, local intent classifier and evidence-based Hinglish explanations. Runs on the computer where you start Python. No cloud account, telemetry upload or remote access.
+**Your PC ran fine yesterday. Today it freezes. What changed before it slowed down?**
+
+By the time you open Task Manager, the spike may have passed. A crash entry gives you a time, but the surrounding CPU load, memory use and recent software changes can be scattered across several tools. That makes it hard to decide what to check first.
+
+## How P14 BLACKBOX helps
+
+Start recording before the problem occurs. BLACKBOX keeps a local timeline so you can compare a healthy moment with a slowdown, find the apps using memory and review nearby Windows events. It starts paused. It cannot recover resource samples from before recording started.
+
+For example, suppose RAM rose from 43% to 82% around an update. Select the earlier reading as a baseline, click the spike and ask **“RAM kisne li?”** Check whether the same app grew across both samples. A nearby update is a lead to investigate. The timeline alone cannot prove that the update caused the slowdown.
+
+| Question | Evidence to inspect |
+|---|---|
+| Why did the PC feel slow? | Peak CPU time, memory delta and recording gaps |
+| What changed after an update? | Windows registered software versions and Run entry names |
+| What happened before a crash? | Application Error 1000 record and the nearest earlier sample |
+| Can I share my findings? | Print a selected interval after reviewing app names and private details |
 
 ## Start
 

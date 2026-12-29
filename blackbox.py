@@ -243,6 +243,16 @@ class Handler(BaseHTTPRequestHandler):
             since = int(self.headers.get("X-Since", "0"))
         except ValueError:
             return self.send_error(400)
+        if not 0 <= since < 2**63 or action not in {
+            "read",
+            "start",
+            "pause",
+            "clear",
+            "1",
+            "3",
+            "7",
+        }:
+            return self.send_error(400)
         self.reply(query(action, since))
 
 

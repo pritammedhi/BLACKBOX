@@ -16,6 +16,7 @@ jobs:
       - run: python -m unittest test_engine test_history
       - run: python test_dashboard.py
       - run: python -m PyInstaller --clean --noconfirm --onedir --windowed --name BLACKBOX --add-data "index.html:." --hidden-import pystray._win32 native.py
+      - run: ./.github/smoke.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: BLACKBOX-Windows-test

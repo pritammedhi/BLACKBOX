@@ -33,3 +33,29 @@ class Storage(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             env = dict(os.environ, HOME=tmp, USERPROFILE=tmp, BB_TMP=tmp)
             subprocess.run([sys.executable, "-c", SCRIPT], env=env, check=True)
+
+    def test_delayed_scan_and_duplicate_events(self):
+        script = r"""
+import json, os, time
+from pathlib import Path
+assert Path.home() == Path(os.environ['BB_TMP'])
+import blackbox as b
+t=int(time.time())
+b.inventory=lambda: {'Software':{'Editor':'1'},'Startup':{}}
+b.crashes=lambda since: [(t, 123)]
+b.scan(b.generation, t)
+b.scan(b.generation, t)
+assert len(json.loads(b.query('read',0))['events'])==1
+b.inventory=lambda: {'Software':{'Editor':'2'},'Startup':{}}
+b.scan(b.generation, t)
+assert len(json.loads(b.query('read',0))['events'])==2
+old=b.generation
+b.query('clear',0)
+b.scan(old,t)
+state=json.loads(b.query('read',0))
+assert not state['inventory'] and not state['events']
+b.db.close()
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, HOME=tmp, USERPROFILE=tmp, BB_TMP=tmp)
+            subprocess.run([sys.executable, "-c", script], env=env, check=True)
