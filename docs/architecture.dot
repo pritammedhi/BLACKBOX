@@ -1,0 +1,27 @@
+digraph components {
+ graph [bgcolor="#101722",pad=.38,nodesep=.38,ranksep=.6,rankdir=TB]
+ node [fontname="Helvetica",fontsize=14,shape=box,style="rounded,filled",margin=".24,.18",fillcolor="#1d2b40",color="#425a79",fontcolor="#f1f6ff"]
+ edge [fontname="Helvetica",fontsize=11,color="#98aac3",fontcolor="#cbdaf2",arrowsize=.7]
+ browser [label="Browser\nHTML + Canvas"]
+ desktop [label="Windows desktop\nWebView2 + tray"]
+ front [label="Shared dashboard  /  index.html\nReplay • comparison • local classifier • print",fillcolor="#224847",color="#62d7b0"]
+ server [label="Loopback HTTP  /  blackbox.py\nPrivate URL • origin check • query handler"]
+ driver [label="Recorder thread\n10 s sampling • session lock"]
+ scan [label="Windows worker\n60 s scan • generation check"]
+ stats [label="psutil + sensors.py\nResource metrics • rolling MAD"]
+ win [label="Registry + .NET event reader\nInventory changes • crash IDs"]
+ db [label="SQLite  /  history.db\nSamples • events • inventory • preferences",shape=cylinder,fillcolor="#304627",color="#b6e577"]
+ {rank=same;browser;desktop}
+ {rank=same;server;driver;scan}
+ {rank=same;stats;win}
+ browser -> front
+ desktop -> front
+ front -> server [label="local requests",dir=both]
+ server -> driver [label="start / pause"]
+ driver -> scan [label="dispatch"]
+ driver -> stats
+ scan -> win
+ stats -> db [label="samples + spikes"]
+ win -> db [label="metadata"]
+ server -> db [dir=both,label="read / prune / clear"]
+}

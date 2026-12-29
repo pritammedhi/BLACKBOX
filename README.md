@@ -17,6 +17,34 @@ For example, suppose RAM rose from 43% to 82% around an update. Select the earli
 | What happened before a crash? | Application Error 1000 record and the nearest earlier sample |
 | Can I share my findings? | Print a selected interval after reviewing app names and private details |
 
+![Example timeline showing a CPU spike and rising RAM using synthetic readings](docs/dashboard.png)
+
+*Illustration with 90 synthetic samples. No personal machine history is included.*
+
+## How we built it
+
+We split recording, analysis and presentation so that a slow Windows log query does not hold up resource sampling. Both Windows desktop and browser modes use the same local dashboard.
+
+| Layer | Technology | Implementation choice |
+|---|---|---|
+| Capture | Python, psutil, threading | [blackbox.py](blackbox.py) samples system counters independently of the browser. |
+| Windows evidence | winreg, Windows PowerShell, .NET EventLogReader | [sensors.py](sensors.py) compares registry snapshots and reads crash times and record numbers. |
+| Storage | SQLite in write-ahead logging mode | One local database with time-indexed readings and duplicate event suppression. |
+| Analysis | Median absolute deviation and multinomial Naive Bayes | Robust spike thresholds and a small in-browser model that routes questions to six calculations. |
+| UI | HTML, JavaScript, Canvas and print CSS | [index.html](index.html) draws graphs, replays samples and prepares reports without a web framework. |
+| Native shell | pywebview, WebView2, pystray, Pillow | [desktop.py](desktop.py) embeds the dashboard and exposes tray controls. |
+| Verification | unittest, Playwright, GitHub Actions, PyInstaller | [Windows CI](.github/workflows/windows.yml) tests the application and packages a temporary test build. |
+
+## System architecture
+
+![Browser and desktop share a loopback server with independent sampling and Windows evidence workers writing SQLite](docs/architecture.svg)
+
+## Data flow
+
+![From start recording through local capture, comparison, storage and optional reporting](docs/data-flow.svg)
+
+Read the [engineering guide](docs/ENGINEERING.md) for the schema, concurrency model, calculations and privacy boundaries. See the [verification report](docs/TESTING.md) for results, reproduction steps and remaining manual checks.
+
 ## Start
 
 Download and extract the repository. Use Python 3.10+ and a modern browser.

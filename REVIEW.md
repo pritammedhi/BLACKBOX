@@ -1,8 +1,6 @@
 # Phase 5 review
 
-[Windows run 52485361684](https://github.com/pritammedhi/BLACKBOX/actions/runs/52485361684) on 289b76c passed the unit suite, Chromium interactions and PyInstaller packaging. The temporary artifact is called BLACKBOX-Windows-test. Its GitHub-reported SHA-256 is `05dd7367bcfa15a87644a594002e76d620fcf3838259e6a8973be42f5eef39e6`. Rebuilding may produce a different digest.
-
-Linux Chromium also passed. A 63-second Linux recorder-only check with 18 API reads observed 7 samples, 0.1% process CPU and a maximum sampled RSS of 18.7 MiB. Excludes browser, desktop host and Windows sensors. One synthetic 60,480-row response took 0.161 seconds to assemble locally vs 1.011 seconds before avoiding duplicate JSON parsing. These are single-machine observations.
+See the [current verification report](docs/TESTING.md) for the packaged Windows smoke test, measurements and remaining limits.
 
 ## Joint checks before phase 6
 
