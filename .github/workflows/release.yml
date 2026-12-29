@@ -1,0 +1,39 @@
+name: Publish Windows build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['installer.iss']
+concurrency: windows-release
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r windows-requirements.txt playwright
+      - run: python -m playwright install --only-shell chromium
+      - run: python -m unittest test_engine test_history test_updates
+      - run: python test_dashboard.py
+      - run: python -m PyInstaller --clean --noconfirm --onedir --windowed --name BLACKBOX --add-data "index.html:." --hidden-import pystray._win32 native.py
+      - run: ./.github/smoke.ps1
+      - run: ./.github/install-test.ps1
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: 'out/BLACKBOX-*'
+      - name: Publish validated files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="v$(python -c 'import updates; print(updates.VERSION)')"
+          grep -F "#define Ver \"${version#v}\"" installer.iss
+          gh release create "$version" out/BLACKBOX-* out/SHA256SUMS.txt --target "$GITHUB_SHA" --title "P14 BLACKBOX $version" --notes-file RELEASE.md

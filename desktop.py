@@ -3,6 +3,7 @@
 
 def launch(url, query):
     import pystray
+    import updates
     import webview
     from PIL import Image, ImageDraw
 
@@ -21,8 +22,12 @@ def launch(url, query):
             pystray.MenuItem("Show dashboard", lambda: window.show(), default=True),
             pystray.MenuItem("Hide window", lambda: window.hide()),
             pystray.MenuItem("Pause recording", lambda: query("pause", 2**40)),
+            pystray.MenuItem(f"Check for updates (v{updates.VERSION})", lambda: updates.start_check()),
+            pystray.MenuItem("Check GitHub on launch", lambda: updates.toggle(), checked=lambda item: updates.PREF.exists()),
             pystray.MenuItem("Quit", lambda: window.destroy()),
         ),
     )
+    if updates.PREF.exists():
+        updates.start_check(automatic=True)
     webview.start(icon.run, gui="edgechromium")
     icon.stop()

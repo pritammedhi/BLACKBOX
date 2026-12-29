@@ -1,5 +1,6 @@
+param([string]$Executable = ".\dist\BLACKBOX\BLACKBOX.exe")
 $ErrorActionPreference = "Stop"
-$app = Start-Process -FilePath ".\dist\BLACKBOX\BLACKBOX.exe" -PassThru
+$app = Start-Process -FilePath $Executable -PassThru
 try {
     for ($i=0; $i -lt 60; $i++) {
         Start-Sleep -Milliseconds 500
