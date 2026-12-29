@@ -1,0 +1,5 @@
+-r requirements.txt
+pywebview>=5,<7
+pystray==0.19.5
+Pillow>=11,<13
+pyinstaller>=6.12,<7
