@@ -1,6 +1,6 @@
 # P14 BLACKBOX
 
-Local PC flight recorder with a timeline and rule-based Hinglish explanations. Runs on the computer where you start Python. No cloud account, telemetry upload or remote access.
+Local PC flight recorder with a timeline, local intent classifier and evidence-based Hinglish explanations. Runs on the computer where you start Python. No cloud account, telemetry upload or remote access.
 
 ## Start
 
@@ -25,14 +25,32 @@ The dashboard opens on a random loopback port. If it doesn't open, copy the priv
 3. Open an ordinary app, wait 20 seconds and press **Latest**. Compare percentages and the biggest memory increase among apps common to both snapshots. Click the graph to inspect a peak. Auto baseline uses the first visible sample.
 4. Pause to stop sampling. Closing the tab leaves the recorder running. Ctrl+C in the terminal exits. Restarting opens paused with saved history.
 
-## Privacy and limits
+## Review build • phases 1–5
 
-Every ten seconds the recorder saves time, CPU and RAM percentages, space used on the home volume, aggregate network throughput and the ten largest visible process groups by resident memory. Network rate needs two readings. CPU and network are interval averages. App memory can double-count shared pages. App names can be sensitive.
+- **Evidence log** shows the newest 500 events. Click one to select the next recorded sample (or the last available), with up to six previous readings for context. Check timestamps, especially around interruptions.
+- **Replay** steps through recorded snapshots at 450 ms each. It compresses time and gaps. No screen or audio is captured.
+- **Ask locally** uses a small multinomial Naive Bayes classifier trained in the browser on six topic groups. Try “laptop slow kyun hai”, “RAM”, “network speed”, “startup”, “update” or “crash”. It chooses a diagnostic calculation for the selected interval. It cannot execute commands. Mixed questions can be misclassified. No external model or API key.
+- **Print / PDF** uses the browser print dialog. Choose Save as PDF. Review names and disable headers/footers to exclude the private URL before sharing. Use browser mode if printing is unavailable inside the native shell.
 
-SQLite data is unencrypted in ~/.p14blackbox/history.db. Keep 1, 3 or 7 days under **Storage & privacy**. Old rows expire on launch, recording or retention change. Clear history pauses and removes samples. No screenshots, keys, command lines, packet contents or browsing history are collected. Dependencies require initial installation, then operation is offline.
+### Windows desktop (test version)
 
-Only recorded periods are available. Short events may be missed. Charts compare observations and do not establish causality, identify malware or reconstruct installer or crash events. This release does not include an AI model or automatic repairs.
+Use Windows 10/11 x64 with Edge WebView2 Runtime. For development use Python 3.12, install dependencies with `py -3.12 -m pip install -r windows-requirements.txt`, then run `py -3.12 native.py`. The host embeds the same dashboard. Use the tray to hide, show, pause or quit. Closing the window exits desktop mode.
 
-## Browser smoke test
+[Windows validation](https://github.com/pritammedhi/BLACKBOX/actions/workflows/windows.yml) tests Windows sources, storage and Chromium interactions, then builds a temporary unsigned PyInstaller folder. Keep the executable and _internal folder together. Building does not test interactive tray behaviour. No public release or automatic installation. See [phase plan](PHASES.md).
 
-Install playwright with pip, then run `python -m playwright install chromium` and `python test_dashboard.py`. Uses temporary history, tests recording, origin rejection, comparison, pause, pinning, reload and deletion. Linux Chromium tested. Windows and macOS remain unverified.
+## How to interpret evidence
+
+| Source | What is observed | Limits |
+|---|---|---|
+| Every ~10 seconds | CPU interval average, RAM, space used on home volume, combined network rate and 10 largest visible process groups by resident memory | Shared memory may count twice. Short tasks can be missed. First rate requires two samples. |
+| Rolling baseline | Previous 12–60 readings since recording started or a long gap | Flag an increase over the median of at least four scaled median absolute deviations and a minimum increase of 20 CPU points, 8 RAM points or 1024 KiB/s. Ordinary workloads can trigger alerts. |
+| Windows registry, ~60 seconds | Uninstall display names and versions, Run entry names, user and machine views | Differences indicate observed registry changes. Entries may duplicate across views. Changes during pauses may appear at next scan. No startup delay measurement or per-file attribution. |
+| Windows Application log, ~60 seconds | Application Error event 1000 timestamp and record number, up to 100 per query | No crash dump or stack analysis. Events since the last scan can be missed if recording stops. |
+
+Neither a spike nor a nearby event proves a cause or compromise. No automatic fixes.
+
+## Privacy and validation
+
+SQLite data is unencrypted in ~/.p14blackbox/history.db. History includes app names and Windows inventory. No screenshots, command lines, typed keys, addresses, crash messages or packet contents are saved. Keep 1, 3 or 7 days under Storage & privacy. Older rows expire at launch, recording or retention changes. Clear history pauses recording and removes samples, events and inventory. Dependencies require initial installation. Runtime stays local.
+
+Run `python -m unittest test_engine test_history`, then install Playwright and Chromium with `python -m pip install playwright` and `python -m playwright install chromium`. Run `python test_dashboard.py` for the isolated browser smoke test or `python benchmark.py` for the synthetic seven-day response benchmark. Avoid running the app with elevated privileges.
