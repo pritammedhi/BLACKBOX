@@ -5,7 +5,7 @@ import psutil as ps
 
 home = Path.home()/'.p14blackbox'
 home.mkdir(mode=0o700, exist_ok=True)
-db = sqlite3.connect(home/'history.db')
+db = sqlite3.connect(home/'history.db',check_same_thread=False)
 db.execute('create table if not exists samples(t integer primary key, data text)')
 db.execute('create table if not exists prefs(days integer)')
 days = (db.execute('select days from prefs').fetchone() or [3])[0]
@@ -14,9 +14,36 @@ net = None
 token = secrets.token_urlsafe(24)
 html = Path(__file__).with_name('index.html').read_bytes()
 
+import threading
+import sys
+from collections import deque
+from sensors import inventory, crashes, changes, anomalies
+
+lock=threading.RLock()
+wake=threading.Event()
+history=deque(maxlen=60)
+windows=sys.platform=='win32'
+generation=0
+health={}
+last_scan=0
+last_event=0
+db.executescript("""
+PRAGMA journal_mode=WAL;
+PRAGMA secure_delete=ON;
+CREATE TABLE IF NOT EXISTS events(t INTEGER, msg TEXT, UNIQUE(t,msg));
+CREATE TABLE IF NOT EXISTS inventory(data TEXT);
+""")
+
 def prune():
+    cutoff=int(time.time()-86400*days)
     with db:
-        db.execute('delete from samples where t < ?', (time.time()-86400*days,))
+        for table in ('samples','events'):
+            db.execute(f'delete from {table} where t < ?', (cutoff,))
+        if not db.execute('select 1 from samples limit 1').fetchone():
+            db.execute('delete from inventory')
+
+def event(t,msg):
+    db.execute('insert or ignore into events values (?,?)',(t,msg))
 
 def capture():
     global net
@@ -36,69 +63,89 @@ def capture():
     m = ps.virtual_memory()
     data = dict(cpu=ps.cpu_percent(),ram=m.percent,disk=ps.disk_usage(str(home)).percent,
                 net=rate,apps={k:round(v/1048576,1) for k,v in sorted(apps.items(),key=lambda x:-x[1])[:10]})
+    t=int(time.time())
+    if history and t-history[-1]['t']>20:
+        history.clear()
+        data['net']=None
     with db:
-        db.execute('insert or replace into samples values (?,?)',(int(time.time()),json.dumps(data)))
+        db.execute('insert or replace into samples values (?,?)',(t,json.dumps(data)))
+        for msg in anomalies(history,data):
+            event(t,msg)
+    history.append(dict(t=t,**data))
     prune()
 
-class Handler(BaseHTTPRequestHandler):
-    timeout = 1
-    def log_message(self,*args): pass
-    def reply(self,body,typ='application/json'):
-        self.send_response(200)
-        self.send_header('Content-Type',typ)
-        self.send_header('Cache-Control','no-store')
-        self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
-        self.send_header('Referrer-Policy','no-referrer')
-        self.send_header('Content-Length',str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-    def do_GET(self):
-        if self.headers.get('Host')!=host or self.path!='/'+token+'/':
-            return self.send_error(404)
-        self.reply(html,'text/html; charset=utf-8')
-    def do_POST(self):
-        global running, days, net
-        if self.headers.get('Host')!=host or self.headers.get('Origin')!='http://'+host or self.path!='/'+token+'/api':
-            return self.send_error(403)
-        action=self.headers.get('X-Action','')
-        if action=='start' and not running:
-            net=None
-            ps.cpu_percent()
-            time.sleep(.15)
-            capture()
-            running=True
-            self.server.next=time.monotonic()+10
-        elif action=='pause': running=False
-        elif action=='clear':
-            running=False
-            with db: db.execute('delete from samples')
-            db.execute('vacuum')
-        elif action in ('1','3','7'):
-            days=int(action)
-            with db:
-                db.execute('delete from prefs')
-                db.execute('insert into prefs values (?)',(days,))
-            prune()
+def monitor():
+    global last_scan,last_event
+    while True:
+        wake.wait(1)
+        wake.clear()
+        with lock:
+            if not running: continue
+            if time.monotonic()>=server.next:
+                try:
+                    capture()
+                    health.pop('sampling',None)
+                except Exception as e:
+                    health['sampling']=type(e).__name__
+                server.next=time.monotonic()+10
+            if not windows or time.monotonic()<last_scan: continue
+            last_scan=time.monotonic()+60
+            epoch=generation
+            since=last_event
+        # Slow event log queries run outside the HTTP and sampling paths.
+        threading.Thread(target=scan,args=(epoch,since),daemon=True).start()
+
+def scan(epoch,since):
+    global last_event
+    now=int(time.time())
+    for kind,read in [('inventory',inventory),('crashes',lambda: crashes(since))]:
+        try:
+            result=read()
+            with lock,db:
+                if generation!=epoch: return
+                if kind=='inventory':
+                    old=db.execute('select data from inventory').fetchone()
+                    if old:
+                        for msg in changes(json.loads(old[0]),result): event(now,msg)
+                    db.execute('delete from inventory')
+                    db.execute('insert into inventory values (?)',(json.dumps(result),))
+                else:
+                    for t,record in result:
+                        event(t,f'Crash • Application Error 1000 • record {record}')
+                    last_event=now
+                health.pop(kind,None)
+        except Exception as e:
+            with lock:
+                if epoch==generation: health[kind]=type(e).__name__
+
+def query(action,since):
+    global running,days,net,generation,last_scan,last_event
+    with lock:
         try:
             since=int(self.headers.get('X-Since','0'))
         except ValueError: return self.send_error(400)
-        rows=[dict(t=t,**json.loads(s)) for t,s in db.execute('select * from samples where t>? order by t',(since,))]
-        first=db.execute('select min(t) from samples').fetchone()[0]
-        self.reply(json.dumps(dict(rows=rows,first=first,days=days,running=running,os=platform.system())).encode())
+        self.reply(query(action,since))
 
-if __name__=='__main__':
+def run():
+    global host,server
     prune()
     with HTTPServer(('127.0.0.1',0),Handler) as server:
         server.timeout=.5
         host='127.0.0.1:'+str(server.server_port)
         url='http://'+host+'/'+token+'/'
         print('BLACKBOX | Ctrl+C to stop and exit. Open locally:',url,flush=True)
+        threading.Thread(target=monitor,daemon=True).start()
+        if '--desktop' in sys.argv:
+            from desktop import launch
+            threading.Thread(target=server.serve_forever,daemon=True).start()
+            launch(url)
+            return
         if not os.getenv('BB_TEST'): webbrowser.open(url)
         try:
             while True:
                 server.handle_request()
-                if running and time.monotonic()>=server.next:
-                    capture()
-                    server.next=time.monotonic()+10
         except KeyboardInterrupt: pass
-        finally: db.close()
+        finally:
+            with lock: db.close()
+
+if __name__=='__main__': run()
