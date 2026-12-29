@@ -17,6 +17,17 @@ For example, suppose RAM rose from 43% to 82% around an update. Select the earli
 | What happened before a crash? | Application Error 1000 record and the nearest earlier sample |
 | Can I share my findings? | Print a selected interval after reviewing app names and private details |
 
+## Download BLACKBOX for Windows
+
+[Windows x64 installer](https://github.com/pritammedhi/BLACKBOX/releases/download/v1.0.0/BLACKBOX-Setup-x64.exe) · [Portable ZIP](https://github.com/pritammedhi/BLACKBOX/releases/download/v1.0.0/BLACKBOX-Portable-x64.zip) · [Checksums and release notes](https://github.com/pritammedhi/BLACKBOX/releases/tag/v1.0.0)
+
+Windows 10/11 x64 with Edge WebView2 Runtime. No Python installation is needed for either download. Read the [verification instructions](RELEASE.md) before running. GitHub signs build provenance. The Windows publisher is unverified.
+
+- Setup installs for the current user. Sign-in launch is optional and starts paused. To change this setting, run Setup again and change the startup checkbox.
+- For portable use, extract the entire ZIP and run BLACKBOX.exe inside the folder. Keep the accompanying files together.
+- Use the tray menu to check for updates. Enable **Check GitHub on launch** for automatic checks. Installation remains manual. Close the app before upgrading.
+- The uninstaller preserves local data, including the update preference. To remove data, clear history and disable update checks before uninstalling.
+
 ![Example timeline showing a CPU spike and rising RAM using synthetic readings](docs/dashboard.png)
 
 *Illustration with 90 synthetic samples. No personal machine history is included.*
@@ -68,18 +79,18 @@ The dashboard opens on a random loopback port. If it doesn't open, copy the priv
 3. Open an ordinary app, wait 20 seconds and press **Latest**. Compare percentages and the biggest memory increase among apps common to both snapshots. Click the graph to inspect a peak. Auto baseline uses the first visible sample.
 4. Pause to stop sampling. Closing the tab leaves the recorder running. Ctrl+C in the terminal exits. Restarting opens paused with saved history.
 
-## Review build • phases 1–5
+## Using the dashboard
 
 - **Evidence log** shows the newest 500 events. Click one to select the next recorded sample (or the last available), with up to six previous readings for context. Check timestamps, especially around interruptions.
 - **Replay** steps through recorded snapshots at 450 ms each. It compresses time and gaps. No screen or audio is captured.
 - **Ask locally** uses a small multinomial Naive Bayes classifier trained in the browser on six topic groups. Try “laptop slow kyun hai”, “RAM”, “network speed”, “startup”, “update” or “crash”. It chooses a diagnostic calculation for the selected interval. It cannot execute commands. Mixed questions can be misclassified. No external model or API key.
 - **Print / PDF** uses the browser print dialog. Choose Save as PDF. Review names and disable headers/footers to exclude the private URL before sharing. Use browser mode if printing is unavailable inside the native shell.
 
-### Windows desktop (test version)
+### Windows desktop development
 
 Use Windows 10/11 x64 with Edge WebView2 Runtime. For development use Python 3.12, install dependencies with `py -3.12 -m pip install -r windows-requirements.txt`, then run `py -3.12 native.py`. The host embeds the same dashboard. Use the tray to hide, show, pause or quit. Closing the window exits desktop mode.
 
-[Windows validation](https://github.com/pritammedhi/BLACKBOX/actions/workflows/windows.yml) tests Windows sources, storage and Chromium interactions, then builds a temporary unsigned PyInstaller folder. Keep the executable and _internal folder together. Building does not test interactive tray behaviour. No public release or automatic installation. See [phase plan](PHASES.md).
+[Windows validation](https://github.com/pritammedhi/BLACKBOX/actions/workflows/windows.yml) tests Windows sources, storage and Chromium interactions, then builds a temporary unsigned PyInstaller folder. Keep the executable and _internal folder together. Building does not test interactive tray behaviour. The [release workflow](.github/workflows/release.yml) separately tests installation and uninstallation before publishing. See [phase plan](PHASES.md).
 
 ## How to interpret evidence
 
@@ -94,6 +105,6 @@ Neither a spike nor a nearby event proves a cause or compromise. No automatic fi
 
 ## Privacy and validation
 
-SQLite data is unencrypted in ~/.p14blackbox/history.db. History includes app names and Windows inventory. No screenshots, command lines, typed keys, addresses, crash messages or packet contents are saved. Keep 1, 3 or 7 days under Storage & privacy. Older rows expire at launch, recording or retention changes. Clear history pauses recording and removes samples, events and inventory. Dependencies require initial installation. Runtime stays local.
+SQLite data is unencrypted in ~/.p14blackbox/history.db. History includes app names and Windows inventory. No screenshots, command lines, typed keys, addresses, crash messages or packet contents are saved. Keep 1, 3 or 7 days under Storage & privacy. Older rows expire at launch, recording or retention changes. Clear history pauses recording and removes samples, events and inventory. Dependencies require initial installation. Recording works offline. Optional desktop update checks contact GitHub with a user agent containing the app version. Recorded metrics and questions are never included.
 
-Run `python -m unittest test_engine test_history`, then install Playwright and Chromium with `python -m pip install playwright` and `python -m playwright install chromium`. Run `python test_dashboard.py` for the isolated browser smoke test or `python benchmark.py` for the synthetic seven-day response benchmark. Avoid running the app with elevated privileges.
+Run `python -m unittest test_engine test_history test_updates`, then install Playwright and Chromium with `python -m pip install playwright` and `python -m playwright install chromium`. Run `python test_dashboard.py` for the isolated browser smoke test or `python benchmark.py` for the synthetic seven-day response benchmark. Avoid running the app with elevated privileges.

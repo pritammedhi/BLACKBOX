@@ -37,6 +37,12 @@ The database lives at ~/.p14blackbox/history.db and is unencrypted. Retention ru
 
 The HTTP handler checks the Host and random path. POST also checks Origin, action and timestamp bounds. The page policy blocks framing and limits connections to the same origin. These checks cannot protect against another program with access to the same account. Keep the URL and database private. Review names and print headers before sharing any PDF. Do not expose the loopback server through a tunnel.
 
+## Distribution and updates
+
+The release workflow runs on installer changes on main or manual dispatch. It builds the application with PyInstaller, exercises the packaged window, compiles Inno Setup and checks installation, startup shortcut creation and uninstall cleanup. GitHub Actions issues provenance for both binary downloads. The release uses the version in updates.py and checks installer.iss for a matching value.
+
+The tray starts a separate thread for optional update checks. It requests the latest public release through the GitHub API with a ten-second timeout. Only stable numeric vMAJOR.MINOR.PATCH tags are accepted. A newer tag can open a fixed repository page after confirmation. No URL from release metadata is executed. The opt-in marker lives at ~/.p14blackbox/check-updates.
+
 ## Maintain the diagrams
 
 Edit the Graphviz sources and regenerate from the project root.

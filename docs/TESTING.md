@@ -2,6 +2,14 @@
 
 If BLACKBOX misses a change or reports stale data, the timeline can mislead someone investigating a slowdown. These checks exercise capture, storage, presentation and desktop startup.
 
+## Phase 6 • public v1.0.0
+
+[Release run](https://github.com/pritammedhi/BLACKBOX/actions/runs/52493633651) passed on Windows for aecbb20. All ten unit tests passed, including version ordering, invalid release metadata and opt-in preferences. Chromium, packaged window and installed window tests passed. Setup was run with startup deselected, then reinstalled with startup selected. The test verified shortcut absence, creation and removal on uninstall. It did not simulate an actual sign-in.
+
+The [published binaries](https://github.com/pritammedhi/BLACKBOX/releases/tag/v1.0.0) were downloaded again. Both hashes matched SHA256SUMS.txt and the portable archive passed integrity testing. GitHub CLI 2.108.0 verified both provenance signatures using the inline attestation bundles from GitHub's REST API. Windows Authenticode signing remains unavailable. The live release API returned v1.0.0. Future update prompts and tray interaction still require interactive testing.
+
+## Historical phase 5 results
+
 Application revision [fc4d99f](https://github.com/pritammedhi/BLACKBOX/commit/fc4d99f) passed [Windows validation run 52486824330](https://github.com/pritammedhi/BLACKBOX/actions/runs/52486824330). Documentation-only commits can follow this revision.
 
 | Check | Windows runner | Linux workspace |
@@ -34,4 +42,4 @@ For native packaging, use the [Windows workflow](../.github/workflows/windows.ym
 
 One Linux benchmark took 0.222 s for 100 back-to-back capture calls with 17.9 MiB RSS afterward. Calls within one second replace the same row. A separate seven-day synthetic dataset with 60,480 rows produced a 17.4 MiB response in 0.203 s with 38.7 MiB RSS afterward. These are backend observations. They exclude browser rendering and Windows sensors.
 
-The native smoke test checks the window title, responsiveness, close request and exit code. It does not exercise tray actions, WebView controls or a real crash. The Windows sensor test can pass with an empty event log. See the [manual review checklist](../REVIEW.md). No signing, installer or release was attempted.
+The native smoke test checks the window title, responsiveness, close request and exit code. It does not exercise tray actions, WebView controls or a real crash. The Windows sensor test can pass with an empty event log. See the [manual review checklist](../REVIEW.md). These earlier checks preceded the phase 6 release.
