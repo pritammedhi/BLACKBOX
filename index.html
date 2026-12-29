@@ -1,0 +1,106 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BLACKBOX • P14</title>
+<style>
+*{box-sizing:border-box}body{background:#0b0e12;color:#eef1f6;font:15px system-ui;margin:0 auto;padding:26px 5%;max-width:1280px}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #292e36;padding-bottom:20px}b{letter-spacing:2px}i{font-style:normal;background:#c4fa72;color:#121710;padding:6px 9px;margin-right:10px;border-radius:5px}
+small,label,summary,footer{color:#a8b2c0;font:12px monospace;line-height:1.7}h1{font-size:clamp(28px,4vw,42px);letter-spacing:-1.6px;margin:26px 0 6px}h2{font-size:18px;margin:0 0 16px}
+button,select{background:#202630;color:white;border:1px solid #363e4a;padding:10px 14px;border-radius:7px;cursor:pointer;font-weight:600}
+button:hover{border-color:#c4fa72}#record{background:#c4fa72;color:#101611}#status,strong{color:#c4fa72}
+section,article{background:#12171e;border:1px solid #29303a;padding:21px;border-radius:14px;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:19px 0}
+#panels{grid-template-columns:1.15fr 1fr}output{display:block;font:600 29px monospace;margin:10px 0}
+canvas{width:100%;height:190px;display:block;margin:16px 0;cursor:crosshair}input{width:100%;accent-color:#c4fa72}
+p{line-height:1.65;color:#d1d8e3;overflow-wrap:anywhere}.entry{padding:9px 0;border-bottom:1px solid #29303a;overflow-wrap:anywhere;font:13px monospace;display:flex;justify-content:space-between;gap:10px}
+summary{cursor:pointer}footer{margin:20px 0}#warning{color:#ffac84}
+@media(max-width:730px){.grid{grid-template-columns:1fr 1fr}#panels{grid-template-columns:1fr}article{padding:14px}output{font-size:22px}}
+</style>
+<header><b><i>P14</i>BLACKBOX</b><nav><small id="status">CONNECTING</small><button id="record" disabled>Start recording</button></nav></header>
+<h1>System timeline</h1>
+<small id="info"></small><div id="warning"></div>
+<div class="grid" id="metrics"></div>
+<section><div class="row"><nav><b style="color:#c4fa72">● CPU</b><b style="color:#85bdff">● RAM</b></nav>
+<nav><select id="span" aria-label="Chart range"><option value="900">15 minutes</option><option value="3600">1 hour</option><option value="86400">24 hours</option><option value="604800">All history</option></select><button id="latest">Latest ↗</button></nav></div>
+<canvas id="chart"></canvas>
+<input type="range" min="0" max="0" id="cursor" aria-label="Inspect sample">
+<div class="row"><small id="start"></small><strong id="when"></strong><small id="end"></small></div>
+</section>
+<div class="grid" id="panels">
+<section><h2>Investigate changes</h2><nav><button id="pin">Set baseline here</button><button id="reset">Auto baseline</button></nav>
+<p id="base"></p><div id="changes"></div>
+<p id="finding"></p><small>Comparison uses two snapshots. Timing alone cannot establish a cause.</small></section>
+<section><h2>Top apps by memory</h2><small>Resident memory · grouped by process name</small><div id="apps"></div></section>
+</div>
+<details><summary>Storage & privacy</summary><p>Local SQLite history includes app names and resource metrics. No screenshots, keystrokes, file contents or network addresses. Reducing retention deletes older samples.</p>
+<label>Keep history <select id="days"><option value="1">1 day</option><option value="3">3 days</option><option value="7">7 days</option></select></label> <button id="clear">Clear history</button></details>
+<footer>Recording continues when this tab closes. Pause above or press Ctrl+C in the terminal to exit.</footer>
+<script>
+const $=id=>document.getElementById(id), stamp=r=>new Date(r.t*1000).toLocaleString(), labels={cpu:'CPU',ram:'RAM',disk:'Disk used',net:'Network I/O'}
+let data=[],view=[],selected=null,pinned=null,active=false,busy=false
+function line(el,a,b){
+ const d=document.createElement('div'),v=document.createElement('strong')
+ d.className='entry';v.textContent=b;d.append(a,v);$(el).append(d)
+}
+function draw(){
+ const c=$('chart'),w=c.width=Math.round(c.clientWidth*2),h=c.height=380,g=c.getContext('2d')
+ g.font='21px monospace';g.fillStyle='#8997a9'
+ for(let i=0;i<=4;i++){
+ let y=20+i*85;g.fillText((100-i*25)+'%',0,y+6);g.fillRect(70,y,w-70,1)}
+ if(!view.length){g.fillStyle='white';g.textAlign='center';g.fillText('Start recording to see activity',w/2,165);return}
+ const x=r=>80+(w-95)*(r.t-view[0].t)/Math.max(1,view.at(-1).t-view[0].t)
+ const point=view[+$('cursor').value]
+ g.fillRect(x(point),20,2,340)
+ for(const [key,color] of [['ram','#85bdff'],['cpu','#c4fa72']]){
+ g.strokeStyle=g.fillStyle=color;g.lineWidth=4;g.beginPath()
+ view.forEach((r,i)=>{let y=360-r[key]*3.4
+ if(!i||r.t-view[i-1].t>18){g.moveTo(x(r),y);g.fillRect(x(r)-3,y-3,6,6)}else g.lineTo(x(r),y)})
+ g.stroke();g.beginPath();g.arc(x(point),360-point[key]*3.4,8,0,7);g.fill()}
+}
+function render(){
+ view=data.filter(r=>r.t>=data.at(-1).t-Number($('span').value))
+ let r=view.find(v=>v.t===selected)||view.at(-1),a=data.find(v=>v.t===pinned)||view[0]
+ $('cursor').max=Math.max(0,view.length-1);$('cursor').value=Math.max(0,view.indexOf(r))
+ $('when').textContent=r?stamp(r):'No history'
+ $('start').textContent=r?stamp(view[0]):'';$('end').textContent=r?stamp(view.at(-1)):''
+ for(let id of ['metrics','apps','changes','base','finding'])$(id).replaceChildren()
+ for(const k in labels){
+ let box=document.createElement('article'),s=document.createElement('small'),v=document.createElement('output')
+ s.textContent=labels[k];v.textContent=r?.[k]==null?'—':r[k]+(k==='net'?' KiB/s':'%')
+ box.append(s,v);$('metrics').append(box)}
+ draw()
+ if(!r){$('finding').textContent='Record two samples to compare changes.';return}
+ for(let [name,mb] of Object.entries(r.apps))line('apps',name,mb+' MiB')
+ $('base').textContent='Baseline · '+stamp(a)
+ if(a.t>=r.t){$('finding').textContent='Baseline ke baad ka sample select karo. New samples arrive every 10 seconds.';return}
+ for(let k of ['cpu','ram','disk'])line('changes',labels[k],a[k]+'% → '+r[k]+'%')
+ let growth=Object.keys(r.apps).filter(k=>Object.hasOwn(a.apps,k)).map(k=>[k,r.apps[k]-a.apps[k]]).sort((x,y)=>y[1]-x[1])[0]
+ let peak=data.filter(v=>v.t>=a.t&&v.t<=r.t).reduce((b,v)=>v.cpu>b.cpu?v:b,a)
+ $('finding').textContent='Is interval mein highest recorded CPU '+peak.cpu+'% tha ('+stamp(peak)+'). '+(growth&&growth[1]>=1?growth[0]+' ki memory '+growth[1].toFixed(1)+' MiB badhi, dono lists mein common apps mein sabse zyada.':'Dono lists ke common apps mein 1 MiB ya zyada memory increase nahi dikha.')
+}
+async function sync(action='read'){
+ if(busy){if(action!=='read')setTimeout(()=>sync(action),250);return}
+ busy=true
+ try{
+ let res=await fetch('api',{method:'POST',headers:{'X-Action':action,'X-Since':String(data.at(-1)?.t||0)},signal:AbortSignal.timeout(15000)})
+ if(!res.ok)throw Error()
+ let d=await res.json()
+ data=d.first?data.concat(d.rows).filter(r=>r.t>=d.first):[]
+ active=d.running;$('days').value=d.days;$('record').disabled=false
+ $('record').textContent=active?'Pause recording':'Start recording'
+ $('status').textContent=active?'● RECORDING':'○ PAUSED'
+ $('info').textContent=d.os+' / LOCAL ONLY / 10s INTERVAL / '+data.length+' SAMPLES'
+ $('warning').textContent='';render()
+ }catch(e){$('status').textContent='DISCONNECTED';$('warning').textContent='Check the recorder terminal. Displayed data may be stale.';console.error(e)}
+ finally{busy=false}
+}
+$('record').onclick=()=>sync(active?'pause':'start')
+$('days').onchange=e=>sync(e.target.value)
+$('clear').onclick=()=>{if(confirm('Pause and delete all saved samples?')){selected=pinned=null;sync('clear')}}
+$('pin').onclick=()=>{pinned=view[$('cursor').value]?.t;render()}
+$('reset').onclick=()=>{pinned=null;render()}
+$('latest').onclick=$('span').onchange=()=>{selected=null;render()}
+$('cursor').oninput=e=>{selected=view[e.target.value]?.t;render()}
+$('chart').onclick=e=>{if(view.length){let t=view[0].t+(view.at(-1).t-view[0].t)*(2*e.offsetX-80)/($('chart').width-95)
+selected=view.reduce((a,b)=>Math.abs(a.t-t)<Math.abs(b.t-t)?a:b).t;render()}}
+window.onresize=draw;sync();setInterval(()=>sync(),3500)
+</script></html>
